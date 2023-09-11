@@ -1,4 +1,4 @@
-"""GeoJSON boundary loading and local projection for SurveyPlan Grid."""
+"""GeoJSON boundary loading, local projection and lawnmower geometry for SurveyPlan Grid."""
 import json
 import math
 from pathlib import Path
@@ -94,3 +94,54 @@ def polygon_area(xy):
         x2, y2 = xy[(index + 1) % len(xy)]
         total += x1 * y2 - x2 * y1
     return abs(total) / 2.0
+
+
+def auto_heading(xy):
+    best_angle = 0.0
+    best_width = None
+    for index in range(len(xy)):
+        a = xy[index]
+        b = xy[(index + 1) % len(xy)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        if math.hypot(dx, dy) < 1e-9:
+            continue
+        angle = math.degrees(math.atan2(dx, dy)) % 180.0
+        uv = grid_transform(xy, angle)
+        width = max(v for _u, v in uv) - min(v for _u, v in uv)
+        if best_width is None or width < best_width - 1e-9 or (abs(width - best_width) <= 1e-9 and angle < best_angle):
+            best_width = width
+            best_angle = angle
+    if best_width is None or best_width <= 1e-9:
+        raise BoundaryError("cannot choose a heading for a degenerate polygon")
+    return best_angle
+
+
+def grid_transform(xy, heading_deg):
+    theta = math.radians(heading_deg)
+    sine = math.sin(theta)
+    cosine = math.cos(theta)
+    return [(x * sine + y * cosine, x * cosine - y * sine) for x, y in xy]
+
+
+def inverse_grid(u, v, heading_deg):
+    theta = math.radians(heading_deg)
+    sine = math.sin(theta)
+    cosine = math.cos(theta)
+    return (u * sine + v * cosine, u * cosine - v * sine)
+
+
+def clip_scanline(uv_polygon, v):
+    intersections = []
+    count = len(uv_polygon)
+    for index in range(count):
+        u1, v1 = uv_polygon[index]
+        u2, v2 = uv_polygon[(index + 1) % count]
+        if (v1 <= v < v2) or (v2 <= v < v1):
+            t = (v - v1) / (v2 - v1)
+            intersections.append(u1 + t * (u2 - u1))
+    intersections.sort()
+    segments = []
+    for index in range(0, len(intersections) - 1, 2):
+        if intersections[index + 1] - intersections[index] > 1e-9:
+            segments.append((intersections[index], intersections[index + 1]))
+    return segments
