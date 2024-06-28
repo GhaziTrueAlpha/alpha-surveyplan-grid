@@ -6,3 +6,6 @@
 ## v0.4.0 — 2023-09-28
 - document surveyplan: add camera footprint GSD altitude and overlap spacing module implementation notes in...
 
+## v0.6.0 — 2024-06-28
+- summarize surveyplan: build clipped lawnmower scan segments and waypoints implementation notes in DEVLOG
+
