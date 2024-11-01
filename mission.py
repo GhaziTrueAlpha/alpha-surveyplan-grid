@@ -1,0 +1,91 @@
+"""Lawnmower survey line generation for SurveyPlan Grid."""
+import math
+
+from camera import CameraError, line_spacing_m, photo_spacing_m
+from geo import auto_heading, clip_scanline, grid_transform, inverse_grid, polygon_area, project, projection, unproject
+
+
+class MissionError(ValueError):
+    pass
+
+
+def _line_centers(vmin, vmax, across, spacing):
+    if vmax - vmin <= across + 1e-9:
+        return [(vmin + vmax) / 2.0], spacing
+    first = vmin + across / 2.0
+    last = vmax - across / 2.0
+    count = int(math.ceil((last - first) / spacing - 1e-9)) + 1
+    centers = [first + (last - first) * index / (count - 1) for index in range(count)]
+    return centers, (last - first) / (count - 1)
+
+
+def _photos_for_segment(length_m, along_m, spacing_m):
+    if length_m <= along_m + 1e-9:
+        return 1
+    return int(math.ceil((length_m - along_m) / spacing_m - 1e-9)) + 1
+
+
+def plan_survey(points, camera, altitude_m=None, gsd_cm_px=None, heading="auto", front_overlap_pct=75.0, side_overlap_pct=65.0, speed_mps=8.0, battery_min=22.0, reserve_pct=20.0, turn_time_s=4.0, home=None):
+    if (altitude_m is None) == (gsd_cm_px is None):
+        raise MissionError("provide exactly one of altitude_m or gsd_cm_px")
+    if altitude_m is not None:
+        altitude = float(altitude_m)
+        gsd = camera.gsd_cm_px(altitude)
+        altitude_source = "altitude"
+    else:
+        gsd = float(gsd_cm_px)
+        altitude = camera.altitude_for_gsd(gsd)
+        altitude_source = "gsd"
+    proj = projection(points)
+    xy = project(points, proj)
+    area = polygon_area(xy)
+    if area < 1.0:
+        raise MissionError("boundary area is too small for a survey mission")
+    if isinstance(heading, str):
+        if heading.lower() != "auto":
+            raise MissionError("heading must be auto or a number")
+        heading_deg = auto_heading(xy)
+    else:
+        heading_deg = float(heading)
+    along, across = camera.footprint_m(altitude)
+    spacing_target = line_spacing_m(across, side_overlap_pct)
+    photo_spacing = photo_spacing_m(along, front_overlap_pct)
+    uv = grid_transform(xy, heading_deg)
+    vmin = min(v for _u, v in uv)
+    vmax = max(v for _u, v in uv)
+    centers, spacing = _line_centers(vmin, vmax, across, spacing_target)
+    segments = []
+    waypoints = []
+    route_xy = []
+    line_number = 0
+    for v in centers:
+        intervals = clip_scanline(uv, v)
+        if not intervals:
+            continue
+        line_number += 1
+        reverse = line_number % 2 == 0
+        ordered = list(reversed(intervals)) if reverse else intervals
+        for u0, u1 in ordered:
+            start_u, end_u = (u1, u0) if reverse else (u0, u1)
+            length = abs(end_u - start_u)
+            if length <= 1e-6:
+                continue
+            sx, sy = inverse_grid(start_u, v, heading_deg)
+            ex, ey = inverse_grid(end_u, v, heading_deg)
+            slon, slat = unproject(sx, sy, proj)
+            elon, elat = unproject(ex, ey, proj)
+            segments.append({"line": line_number, "v_m": round(v, 3), "start": [round(slon, 7), round(slat, 7)], "end": [round(elon, 7), round(elat, 7)], "length_m": round(length, 2), "photos": _photos_for_segment(length, along, photo_spacing)})
+            waypoints.append({"id": len(waypoints) + 1, "line": line_number, "role": "line_start", "lat": round(slat, 7), "lon": round(slon, 7), "alt_m": round(altitude, 2)})
+            waypoints.append({"id": len(waypoints) + 1, "line": line_number, "role": "line_end", "lat": round(elat, 7), "lon": round(elon, 7), "alt_m": round(altitude, 2)})
+            route_xy.extend([(sx, sy), (ex, ey)])
+    if not segments:
+        raise MissionError("no scan lines intersect the boundary at this footprint")
+    home_point = (proj["lon0"], proj["lat0"]) if home is None else (float(home[0]), float(home[1]))
+    summary = {
+        "boundary_area_m2": round(area, 2), "boundary_area_ha": round(area / 10000.0, 5),
+        "heading_deg": round(heading_deg % 360.0, 2), "altitude_m": round(altitude, 2), "altitude_source": altitude_source,
+        "gsd_cm_px": round(gsd, 4), "footprint_along_m": round(along, 2), "footprint_across_m": round(across, 2),
+        "line_spacing_m": round(spacing, 2), "photo_spacing_m": round(photo_spacing, 2),
+        "lines": line_number, "segments": len(segments), "photos_estimated": sum(item["photos"] for item in segments),
+    }
+    return {"summary": summary, "camera": camera.to_dict(), "overlap": {"front_pct": float(front_overlap_pct), "side_pct": float(side_overlap_pct)}, "home": [round(home_point[0], 7), round(home_point[1], 7)], "boundary": [[round(lon, 7), round(lat, 7)] for lon, lat in points], "segments": segments, "waypoints": waypoints}
