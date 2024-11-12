@@ -9,3 +9,6 @@
 ## v0.6.0 — 2024-06-28
 - summarize surveyplan: build clipped lawnmower scan segments and waypoints implementation notes in DEVLOG
 
+## v0.8.0 — 2024-11-12
+- polish surveyplan: add flight distance timing battery and photo estimates implementation notes in DEVLOG
+
