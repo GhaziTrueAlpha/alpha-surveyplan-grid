@@ -1,7 +1,7 @@
-"""Lawnmower survey line generation for SurveyPlan Grid."""
+"""Lawnmower survey planning, flight statistics and photo estimates for SurveyPlan Grid."""
 import math
 
-from camera import CameraError, line_spacing_m, photo_spacing_m
+from camera import line_spacing_m, photo_spacing_m
 from geo import auto_heading, clip_scanline, grid_transform, inverse_grid, polygon_area, project, projection, unproject
 
 
@@ -23,6 +23,10 @@ def _photos_for_segment(length_m, along_m, spacing_m):
     if length_m <= along_m + 1e-9:
         return 1
     return int(math.ceil((length_m - along_m) / spacing_m - 1e-9)) + 1
+
+
+def _distance(a, b):
+    return math.hypot(b[0] - a[0], b[1] - a[1])
 
 
 def plan_survey(points, camera, altitude_m=None, gsd_cm_px=None, heading="auto", front_overlap_pct=75.0, side_overlap_pct=65.0, speed_mps=8.0, battery_min=22.0, reserve_pct=20.0, turn_time_s=4.0, home=None):
@@ -57,6 +61,7 @@ def plan_survey(points, camera, altitude_m=None, gsd_cm_px=None, heading="auto",
     segments = []
     waypoints = []
     route_xy = []
+    survey_length = 0.0
     line_number = 0
     for v in centers:
         intervals = clip_scanline(uv, v)
@@ -74,18 +79,38 @@ def plan_survey(points, camera, altitude_m=None, gsd_cm_px=None, heading="auto",
             ex, ey = inverse_grid(end_u, v, heading_deg)
             slon, slat = unproject(sx, sy, proj)
             elon, elat = unproject(ex, ey, proj)
-            segments.append({"line": line_number, "v_m": round(v, 3), "start": [round(slon, 7), round(slat, 7)], "end": [round(elon, 7), round(elat, 7)], "length_m": round(length, 2), "photos": _photos_for_segment(length, along, photo_spacing)})
+            photos = _photos_for_segment(length, along, photo_spacing)
+            segments.append({"line": line_number, "v_m": round(v, 3), "start": [round(slon, 7), round(slat, 7)], "end": [round(elon, 7), round(elat, 7)], "length_m": round(length, 2), "photos": photos})
             waypoints.append({"id": len(waypoints) + 1, "line": line_number, "role": "line_start", "lat": round(slat, 7), "lon": round(slon, 7), "alt_m": round(altitude, 2)})
             waypoints.append({"id": len(waypoints) + 1, "line": line_number, "role": "line_end", "lat": round(elat, 7), "lon": round(elon, 7), "alt_m": round(altitude, 2)})
             route_xy.extend([(sx, sy), (ex, ey)])
+            survey_length += length
     if not segments:
         raise MissionError("no scan lines intersect the boundary at this footprint")
     home_point = (proj["lon0"], proj["lat0"]) if home is None else (float(home[0]), float(home[1]))
+    home_xy = project([home_point], proj)[0]
+    total_distance = _distance(home_xy, route_xy[0]) + _distance(route_xy[-1], home_xy)
+    for index in range(len(route_xy) - 1):
+        total_distance += _distance(route_xy[index], route_xy[index + 1])
+    transit_length = max(0.0, total_distance - survey_length)
+    flight_time_s = total_distance / speed_mps + max(0, len(segments) - 1) * turn_time_s
+    flight_time_min = flight_time_s / 60.0
+    usable_min = battery_min * (1.0 - reserve_pct / 100.0)
+    battery_swaps = max(0, int(math.ceil(flight_time_min / usable_min - 1e-9)) - 1)
     summary = {
         "boundary_area_m2": round(area, 2), "boundary_area_ha": round(area / 10000.0, 5),
         "heading_deg": round(heading_deg % 360.0, 2), "altitude_m": round(altitude, 2), "altitude_source": altitude_source,
         "gsd_cm_px": round(gsd, 4), "footprint_along_m": round(along, 2), "footprint_across_m": round(across, 2),
         "line_spacing_m": round(spacing, 2), "photo_spacing_m": round(photo_spacing, 2),
         "lines": line_number, "segments": len(segments), "photos_estimated": sum(item["photos"] for item in segments),
+        "survey_length_m": round(survey_length, 1), "transit_length_m": round(transit_length, 1),
+        "total_distance_m": round(total_distance, 1), "flight_time_min": round(flight_time_min, 2),
+        "usable_battery_min": round(usable_min, 2), "battery_swaps": battery_swaps,
     }
-    return {"summary": summary, "camera": camera.to_dict(), "overlap": {"front_pct": float(front_overlap_pct), "side_pct": float(side_overlap_pct)}, "home": [round(home_point[0], 7), round(home_point[1], 7)], "boundary": [[round(lon, 7), round(lat, 7)] for lon, lat in points], "segments": segments, "waypoints": waypoints}
+    return {
+        "summary": summary, "camera": camera.to_dict(),
+        "speed_mps": float(speed_mps), "overlap": {"front_pct": float(front_overlap_pct), "side_pct": float(side_overlap_pct)},
+        "home": [round(home_point[0], 7), round(home_point[1], 7)],
+        "boundary": [[round(lon, 7), round(lat, 7)] for lon, lat in points],
+        "segments": segments, "waypoints": waypoints,
+    }
