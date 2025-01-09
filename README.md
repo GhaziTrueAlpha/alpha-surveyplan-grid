@@ -4,15 +4,15 @@
 
 **Stack:** Drone
 
-**Status:** v0.8.0 development checkpoint (2024-11-12)
+**Status:** v0.10.0 development checkpoint (2025-01-09)
 
 ## Recent checkpoints
-- v0.3.0 (2023-09-13): refine surveyplan: add camera footprint GSD altitude and overlap spacing module implementation notes in DEVLOG
-- v0.4.0 (2023-09-28): document surveyplan: add camera footprint GSD altitude and overlap spacing module implementation notes in...
 - v0.5.0 (2024-06-20): surveyplan: add camera footprint GSD altitude and overlap spacing module
 - v0.6.0 (2024-06-28): summarize surveyplan: build clipped lawnmower scan segments and waypoints implementation notes in DEVLOG
 - v0.7.0 (2024-11-01): surveyplan: build clipped lawnmower scan segments and waypoints
 - v0.8.0 (2024-11-12): polish surveyplan: add flight distance timing battery and photo estimates implementation notes in DEVLOG
+- v0.9.0 (2024-12-28): surveyplan: add flight distance timing battery and photo estimates
+- v0.10.0 (2025-01-09): polish surveyplan: add QGC plan exporter and planning CLI implementation notes in DEVLOG
 
 ## Next milestone
-- v0.9.0: surveyplan: add flight distance timing battery and photo estimates
+- v0.11.0: surveyplan: add QGC plan exporter and planning CLI

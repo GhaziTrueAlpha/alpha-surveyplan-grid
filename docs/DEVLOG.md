@@ -12,3 +12,6 @@
 ## v0.8.0 — 2024-11-12
 - polish surveyplan: add flight distance timing battery and photo estimates implementation notes in DEVLOG
 
+## v0.10.0 — 2025-01-09
+- polish surveyplan: add QGC plan exporter and planning CLI implementation notes in DEVLOG
+
