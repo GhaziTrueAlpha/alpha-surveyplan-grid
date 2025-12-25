@@ -15,3 +15,6 @@
 ## v0.10.0 — 2025-01-09
 - polish surveyplan: add QGC plan exporter and planning CLI implementation notes in DEVLOG
 
+## v0.13.0 — 2025-12-25
+- review surveyplan: add flight planning formulas and QGC field guide implementation notes in DEVLOG
+
