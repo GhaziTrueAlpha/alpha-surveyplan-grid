@@ -18,3 +18,6 @@
 ## v0.13.0 — 2025-12-25
 - review surveyplan: add flight planning formulas and QGC field guide implementation notes in DEVLOG
 
+## v0.15.0 — 2026-04-24
+- refine surveyplan: test camera formulas grid coverage and QGC export implementation notes in DEVLOG
+
