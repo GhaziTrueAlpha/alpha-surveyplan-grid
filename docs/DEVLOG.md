@@ -21,3 +21,6 @@
 ## v0.15.0 — 2026-04-24
 - refine surveyplan: test camera formulas grid coverage and QGC export implementation notes in DEVLOG
 
+## v0.16.0 — 2026-05-06
+- prepare surveyplan: test camera formulas grid coverage and QGC export implementation notes in DEVLOG
+
