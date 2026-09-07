@@ -24,3 +24,6 @@
 ## v0.16.0 — 2026-05-06
 - prepare surveyplan: test camera formulas grid coverage and QGC export implementation notes in DEVLOG
 
+## v0.18.0 — 2026-09-07
+- expand surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
+
