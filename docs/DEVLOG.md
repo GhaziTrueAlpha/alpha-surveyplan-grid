@@ -27,3 +27,6 @@
 ## v0.18.0 — 2026-09-07
 - expand surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
 
+## v0.19.0 — 2026-09-14
+- record surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
+
