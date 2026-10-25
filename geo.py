@@ -11,6 +11,10 @@ class BoundaryError(ValueError):
     pass
 
 
+def _finite(value):
+    return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+
+
 def _extract_ring(obj):
     if not isinstance(obj, dict):
         raise BoundaryError("GeoJSON root must be an object")
@@ -43,18 +47,55 @@ def _extract_ring(obj):
 def _clean_ring(ring):
     points = []
     for position in ring:
-        if not isinstance(position, (list, tuple)) or len(position) < 2:
-            raise BoundaryError("each position needs longitude and latitude")
-        try:
-            lon, lat = float(position[0]), float(position[1])
-        except (TypeError, ValueError):
-            raise BoundaryError("positions must be numeric")
+        if not isinstance(position, (list, tuple)) or len(position) < 2 or not _finite(position[0]) or not _finite(position[1]):
+            raise BoundaryError("each position needs finite longitude and latitude")
+        lon, lat = float(position[0]), float(position[1])
+        if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0):
+            raise BoundaryError("longitude or latitude is out of range")
+        if points and abs(lon - points[-1][0]) < 1e-12 and abs(lat - points[-1][1]) < 1e-12:
+            continue
         points.append((lon, lat))
-    if len(points) >= 2 and points[0] != points[-1]:
-        points.append(points[0])
-    if len(points) < 4:
-        raise BoundaryError("Polygon ring needs at least three distinct positions")
-    return points[:-1]
+    if len(points) >= 2 and abs(points[0][0] - points[-1][0]) < 1e-12 and abs(points[0][1] - points[-1][1]) < 1e-12:
+        points.pop()
+    if len(points) < 3:
+        raise BoundaryError("Polygon needs at least three distinct vertices")
+    return points
+
+
+def _orient(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _on_segment(a, b, point):
+    return (
+        min(a[0], b[0]) - 1e-12 <= point[0] <= max(a[0], b[0]) + 1e-12
+        and min(a[1], b[1]) - 1e-12 <= point[1] <= max(a[1], b[1]) + 1e-12
+    )
+
+
+def _segments_intersect(a, b, c, d):
+    o1, o2, o3, o4 = _orient(a, b, c), _orient(a, b, d), _orient(c, d, a), _orient(c, d, b)
+    if ((o1 > 1e-12 and o2 < -1e-12) or (o1 < -1e-12 and o2 > 1e-12)) and ((o3 > 1e-12 and o4 < -1e-12) or (o3 < -1e-12 and o4 > 1e-12)):
+        return True
+    return (
+        (abs(o1) <= 1e-12 and _on_segment(a, b, c))
+        or (abs(o2) <= 1e-12 and _on_segment(a, b, d))
+        or (abs(o3) <= 1e-12 and _on_segment(c, d, a))
+        or (abs(o4) <= 1e-12 and _on_segment(c, d, b))
+    )
+
+
+def polygon_self_intersects(points):
+    count = len(points)
+    for i in range(count):
+        a, b = points[i], points[(i + 1) % count]
+        for j in range(i + 2, count):
+            if i == 0 and j == count - 1:
+                continue
+            c, d = points[j], points[(j + 1) % count]
+            if _segments_intersect(a, b, c, d):
+                return True
+    return False
 
 
 def load_boundary(source):
@@ -65,7 +106,14 @@ def load_boundary(source):
             raise BoundaryError("cannot load GeoJSON: " + str(exc))
     else:
         data = source
-    return _clean_ring(_extract_ring(data))
+    points = _clean_ring(_extract_ring(data))
+    proj = projection(points)
+    local = project(points, proj)
+    if polygon_self_intersects(local):
+        raise BoundaryError("Polygon boundary self-intersects")
+    if polygon_area(local) < 1e-4:
+        raise BoundaryError("Polygon has zero area")
+    return points
 
 
 def projection(points):
@@ -74,6 +122,8 @@ def projection(points):
     lat0 = sum(point[1] for point in points) / len(points)
     lon0 = sum(point[0] for point in points) / len(points)
     cos_lat = math.cos(math.radians(lat0))
+    if abs(cos_lat) < 1e-6:
+        raise BoundaryError("local projection is undefined at the poles")
     return {"lat0": lat0, "lon0": lon0, "kx": METERS_PER_DEG_LON_EQ * cos_lat, "ky": METERS_PER_DEG_LAT}
 
 
