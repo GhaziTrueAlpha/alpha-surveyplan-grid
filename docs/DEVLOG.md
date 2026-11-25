@@ -30,3 +30,6 @@
 ## v0.19.0 — 2026-09-14
 - record surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
 
+## v0.22.0 — 2026-11-25
+- summarize surveyplan: finalize coverage QGC and CLI integration tests implementation notes in DEVLOG
+
