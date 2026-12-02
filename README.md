@@ -1,18 +1,40 @@
 # SurveyPlan Grid
 
-> Drone pilots quoting mapping jobs still hand-draw lawnmower lines and guess battery swaps because desktop planners lock the output to one vendor. SurveyPlan Grid turns a GeoJSON boundary and camera specs into a coverage-safe survey grid with GSD, overlap spacing, photo counts, battery planning, portable mission JSON and a QGroundControl .plan file.
+Drone pilots quoting mapping jobs still hand-draw lawnmower lines and guess battery swaps because desktop planners lock the output to one vendor. SurveyPlan Grid turns a GeoJSON boundary and camera specs into a coverage-safe survey grid with GSD, overlap spacing, photo counts, battery planning, portable mission JSON and a QGroundControl .plan file.
 
-**Stack:** Drone
+**Stack:** Drone  
+**Edition:** Public  
+**Maintainer:** Alpha Insiders
 
-**Status:** v0.22.0 development checkpoint (2026-11-25)
+## Features
+- Auto-pick the minimum-width scan heading or accept a fixed heading in degrees clockwise from north
+- Compute GSD, altitude, along/across footprint and overlap-adjusted line and photo spacing
+- Clip scan lines against concave polygons, zigzag waypoints and estimate photos, transit, time and battery swaps
+- Export mission JSON and a QGroundControl-compatible .plan file with takeoff, waypoints and RTL
 
-## Recent checkpoints
-- v0.17.0 (2026-09-03): surveyplan: test camera formulas grid coverage and QGC export
-- v0.18.0 (2026-09-07): expand surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
-- v0.19.0 (2026-09-14): record surveyplan: harden GeoJSON closing duplicates bounds and self-intersection implementation notes in...
-- v0.20.0 (2026-10-25): surveyplan: harden GeoJSON closing duplicates bounds and self-intersection
-- v0.21.0 (2026-11-14): surveyplan: harden altitude overlap reserve and heading validation
-- v0.22.0 (2026-11-25): summarize surveyplan: finalize coverage QGC and CLI integration tests implementation notes in DEVLOG
+## Quick start
+```bash
+python surveyplan.py samples/wetland-plot.geojson --alt 80 --front 75 --side 65 --out-json mission.json --out-plan mission.plan ; python surveyplan.py samples/wetland-plot.geojson --gsd 2.0 --json ; python tests/test_surveyplan.py
+```
 
-## Next milestone
-- v1.0.0: surveyplan: finalize coverage QGC and CLI integration tests
+## Project layout
+- `CHANGELOG.md`
+- `LICENSE`
+- `README.md`
+- `VERSION`
+- `camera.py`
+- `docs/DEVLOG.md`
+- `docs/flight-planning.md`
+- `geo.py`
+- `mission.py`
+- `plan_export.py`
+- `samples/concave-field.geojson`
+- `samples/wetland-plot.geojson`
+- `surveyplan.py`
+- `tests/test_surveyplan.py`
+
+## Versioning
+This repository follows a versioned commit timeline: each commit in the history records a concrete milestone, starting from 0.1.0 up to v1.0.0. See `CHANGELOG.md` for the full release timeline.
+
+## License
+MIT © 2026 Alpha Insiders
